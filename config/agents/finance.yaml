@@ -1,0 +1,37 @@
+id: finance
+name: Portfolio Monitor
+objective: >-
+  Read-only portfolio summary from the Money app: value, allocation, notable moves,
+  concentration risk and company news, computed locally with no LLM.
+entrypoint: agentplat.agents.finance:FinanceAgent
+enabled: true
+schedules:
+  # AMFI publishes NAVs late evening IST; a morning run sees the previous day's close.
+  - name: daily summary
+    cron: "30 8 * * TUE-SAT"
+    params: {mode: daily}
+  - name: weekly review
+    cron: "0 10 * * SUN"
+    params: {mode: weekly}
+tools: [money_portfolio, market_quote, company_news]
+budget: {max_llm_calls: 0, max_tokens: 0, timeout_s: 300}
+retry: {max_attempts: 3, backoff_s: 120}
+llm:
+  private_data: true            # belt and braces: no third-party provider is eligible
+  allow_training_providers: false
+notify: {digest: finance, alert: finance}
+
+config:
+  show_amounts: false           # true puts ₹ amounts in Slack; false shows % only
+  concentration_single_pct: 25
+  concentration_category_pct: 50
+  holding_move_alert_pct: 3
+  portfolio_move_alert_pct: 2
+  stale_nav_days: 4
+  rsu_symbol: CXM
+  rsu_label: US equity (RSU)
+  news_symbols: [CXM]
+  watchlist:
+    - {symbol: CXM, name: Sprinklr, alert_move_pct: 6}
+    - {symbol: "^NSEI", name: Nifty 50, alert_move_pct: 2}
+    - {symbol: "USDINR=X", name: USD/INR, alert_move_pct: 1}

@@ -1,0 +1,80 @@
+id: news
+name: News Intelligence
+objective: >-
+  Daily personalised briefing of the most important stories across configured topics,
+  de-duplicated into events, ranked by relevance, coverage, credibility and novelty.
+entrypoint: agentplat.agents.news:NewsAgent
+enabled: true
+schedules:
+  - name: daily brief
+    cron: "0 7 * * *"
+    params: {mode: daily}
+  - name: weekly review
+    cron: "0 9 * * SUN"
+    params: {mode: weekly}
+tools: [rss, hn_front_page]
+budget: {max_llm_calls: 3, max_tokens: 20000, timeout_s: 900}
+retry: {max_attempts: 2, backoff_s: 60}
+llm:
+  tasks: {summarise: strong, weekly: strong}
+notify: {digest: ai_news, weekly: briefing}
+
+config:
+  digest_title: AI & tech brief
+  lookback_hours: 36
+  max_stories: 8
+  max_per_topic: 3
+  min_score: 2.0
+  use_hacker_news: true
+  hn_min_points: 150
+
+  # Add, remove or edit topics freely: applied on the next run.
+  # keywords: phrase matches (title hits count double); exclude: vetoes the topic;
+  # preferred_sources: domains or source names that get a small boost.
+  topics:
+    - name: AI & LLMs
+      weight: 1.3
+      keywords: [LLM, large language model, foundation model, GPT, Claude, Gemini, Llama, Mistral,
+                 DeepSeek, Qwen, OpenAI, Anthropic, Google DeepMind, frontier model, open-weight,
+                 reasoning model, fine-tuning, inference, benchmark]
+      exclude: [horoscope, crypto price]
+      preferred_sources: [technologyreview.com, arstechnica.com]
+    - name: Agents & protocols
+      weight: 1.4
+      keywords: [AI agent, AI agents, agentic, multi-agent, agent framework, MCP, Model Context Protocol,
+                 A2A, agent-to-agent, tool use, computer use, autonomous agent, LangGraph, orchestration]
+    - name: Robotics
+      weight: 1.1
+      keywords: [robot, robots, robotics, humanoid, embodied AI, autonomous vehicle, self-driving,
+                 Figure AI, Boston Dynamics, Tesla Optimus, Unitree, VLA, manipulation, drone]
+      preferred_sources: [therobotreport.com, spectrum.ieee.org]
+    - name: Conversational AI & CX
+      weight: 1.3
+      keywords: [contact center, contact centre, customer experience, CX, conversational AI, voice AI,
+                 voice agent, chatbot, CCaaS, Sprinklr, Genesys, NICE, Salesforce, Zendesk, Five9,
+                 customer service AI]
+      preferred_sources: [cxtoday.com]
+    - name: Product & SaaS
+      weight: 0.9
+      keywords: [product management, product manager, SaaS, PLG, pricing, roadmap, B2B software,
+                 go-to-market, product strategy]
+    - name: Tech industry
+      weight: 0.8
+      keywords: [acquisition, acquires, funding round, raises, IPO, layoffs, antitrust, earnings,
+                 Nvidia, Microsoft, Apple, Meta, Amazon, semiconductor, chip]
+      exclude: [deal of the day, coupon]
+
+  # Feeds verified reachable 2026-12-06. credibility 0..1 feeds into ranking.
+  feeds:
+    - {url: "https://www.technologyreview.com/feed/", name: MIT Technology Review, credibility: 0.9}
+    - {url: "https://arstechnica.com/ai/feed/", name: Ars Technica AI, credibility: 0.85}
+    - {url: "https://techcrunch.com/category/artificial-intelligence/feed/", name: TechCrunch AI, credibility: 0.75}
+    - {url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", name: The Verge AI, credibility: 0.75}
+    - {url: "https://spectrum.ieee.org/feeds/topic/robotics.rss", name: IEEE Spectrum Robotics, credibility: 0.9}
+    - {url: "https://www.therobotreport.com/feed/", name: The Robot Report, credibility: 0.8}
+    - {url: "https://openai.com/news/rss.xml", name: OpenAI News, credibility: 0.7}
+    - {url: "https://deepmind.google/blog/rss.xml", name: Google DeepMind, credibility: 0.7}
+    - {url: "https://huggingface.co/blog/feed.xml", name: Hugging Face Blog, credibility: 0.7}
+    - {url: "https://www.cxtoday.com/feed/", name: CX Today, credibility: 0.7}
+    - {url: "https://www.mindtheproduct.com/feed/", name: Mind the Product, credibility: 0.7}
+    - {url: "https://www.lennysnewsletter.com/feed", name: "Lenny's Newsletter", credibility: 0.7}

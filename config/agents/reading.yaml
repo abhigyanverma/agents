@@ -1,0 +1,56 @@
+id: reading
+name: Daily Reading
+objective: >-
+  Recommend exactly one high-quality paper or technical article per day, with a technical
+  preview, and learn from read / save / dismiss feedback.
+entrypoint: agentplat.agents.reading:ReadingAgent
+enabled: true
+schedules:
+  - name: daily pick
+    cron: "0 8 * * *"
+    params: {mode: daily}
+tools: [arxiv_search, hf_daily_papers, rss]
+budget: {max_llm_calls: 2, max_tokens: 8000, timeout_s: 600}
+retry: {max_attempts: 2, backoff_s: 60}
+llm:
+  tasks: {preview: strong}
+notify: {recommendation: reading}
+
+config:
+  lookback_days: 10
+  min_score: 3.0
+  arxiv_categories: [cs.AI, cs.CL, cs.LG, cs.RO, cs.CV, cs.MA]
+  arxiv_max_results: 150
+  use_hf_papers: true
+  topics:
+    - name: AI agents
+      weight: 1.5
+      keywords: [agent, agents, agentic, multi-agent, tool use, planning, function calling, MCP, web agent,
+                 computer use]
+    - name: LLMs & foundation models
+      weight: 1.2
+      keywords: [language model, LLM, foundation model, reasoning, chain-of-thought, alignment, RLHF,
+                 post-training, scaling, mixture of experts, long context, evaluation]
+    - name: Robotics & embodied AI
+      weight: 1.2
+      keywords: [robot, robotic, embodied, manipulation, humanoid, locomotion, sim-to-real, dexterous]
+    - name: Vision-language-action
+      weight: 1.3
+      keywords: [vision-language-action, VLA, vision-language model, VLM, multimodal, world model]
+    - name: Computer vision
+      weight: 0.9
+      keywords: [image generation, video generation, segmentation, object detection, 3D reconstruction,
+                 diffusion]
+    - name: Autonomous systems
+      weight: 1.0
+      keywords: [autonomous driving, self-driving, motion planning, autonomous system, navigation]
+    - name: Conversational AI
+      weight: 1.3
+      keywords: [dialogue, conversational, spoken language, speech, voice assistant, customer service]
+  # Substantive research/engineering blogs (verified reachable 2026-12-06).
+  blogs:
+    - {url: "https://bair.berkeley.edu/blog/feed.xml", name: BAIR Blog, weight: 1.2}
+    - {url: "https://lilianweng.github.io/index.xml", name: "Lil'Log", weight: 1.3}
+    - {url: "https://research.google/blog/rss/", name: Google Research, weight: 1.0}
+    - {url: "https://deepmind.google/blog/rss.xml", name: Google DeepMind, weight: 1.0}
+    - {url: "https://huggingface.co/blog/feed.xml", name: Hugging Face Blog, weight: 0.9}

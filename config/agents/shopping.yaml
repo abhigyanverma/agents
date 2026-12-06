@@ -1,0 +1,81 @@
+id: shopping
+name: Shopping & Deals
+objective: >-
+  Track watched products' prices from published product data, alert on genuine drops,
+  targets and restocks, and send a daily digest of relevant deals. Never purchases.
+entrypoint: agentplat.agents.shopping:ShoppingAgent
+enabled: true
+schedules:
+  - name: price checks
+    cron: "15 */6 * * *"
+    params: {mode: watch}
+  - name: deals digest
+    cron: "0 19 * * *"
+    params: {mode: digest}
+tools: [product_page, rss, reddit_listing]
+budget: {max_llm_calls: 0, max_tokens: 0, timeout_s: 900}
+retry: {max_attempts: 2, backoff_s: 120}
+notify: {alert: deals, digest: deals}
+
+config:
+  price_drop_alert_pct: 10        # vs our own 30-day median, not the "MRP"
+  history_window_days: 30
+  min_history_points: 3
+  max_digest_items: 12
+  min_deal_score: 3.0
+
+  # Retailers whose product pages may be price-checked. robots.txt is always
+  # honoured on top of this list, and bot challenges stop the check.
+  # Amazon is deliberately absent: its Conditions of Use prohibit automated
+  # data gathering. Add a domain only if its terms allow automated checks.
+  allowed_domains:
+    - croma.com
+    - lego.com
+    - flipkart.com
+
+  categories:
+    - name: Photography
+      weight: 1.3
+      keywords: [lens, lenses, E-mount, mirrorless, camera body, tripod, gimbal, softbox, LED light,
+                 SD card, CFexpress, SSD, camera bag, filter]
+      brands: [Sony, Sigma, Tamron, Viltrox, Samyang, Godox, Aputure, Peak Design, SanDisk, Samsung T7]
+      exclude: [smartphone camera, CCTV]
+      max_budget: 150000
+    - name: Cycling
+      weight: 1.2
+      keywords: [bicycle, bike, cycling, groupset, derailleur, cycling computer, bike light, helmet,
+                 cycling jersey, bib shorts, torque wrench, chain lube, bike pump, saddle]
+      brands: [Shimano, SRAM, Garmin, Wahoo, Giant, Trek, Specialized, Cannondale, Btwin, Topeak, Park Tool]
+      max_budget: 120000
+    - name: Automotive
+      weight: 0.9
+      keywords: [dash cam, dashcam, tyre inflator, car vacuum, car care, car polish, jump starter,
+                 OBD, car charger, car accessories, pressure washer]
+      brands: [70mai, Qubo, Michelin, Bosch, 3M, Meguiar's, Karcher]
+      max_budget: 25000
+    - name: LEGO & collectibles
+      weight: 1.1
+      keywords: [LEGO, Technic, Ultimate Collector Series, Ideas set, minifigure, Creator Expert, collectible]
+      brands: [LEGO]
+      max_budget: 60000
+    - name: Gadgets
+      weight: 0.8
+      keywords: [earbuds, headphones, smartwatch, e-reader, Kindle, power bank, mechanical keyboard,
+                 monitor, tablet, smart home, gadget]
+      brands: [Apple, Samsung, Sony, Anker, Logitech, Kindle, Nothing, OnePlus]
+      max_budget: 80000
+
+  # Editorial/deal feeds verified reachable 2026-12-06. DesiDime blocks bots
+  # (403) and anonymous Reddit RSS is rate-limited, so neither is a default.
+  deal_feeds:
+    - {url: "https://www.smartprix.com/bytes/feed/", name: Smartprix}
+    - {url: "https://www.mysmartprice.com/gear/feed/", name: MySmartPrice}
+    - {url: "https://petapixel.com/feed/", name: PetaPixel}
+    - {url: "https://www.dpreview.com/feeds/news.xml", name: DPReview}
+    - {url: "https://www.thebrickfan.com/feed/", name: The Brick Fan}
+    - {url: "https://www.brickfanatics.com/feed/", name: Brick Fanatics}
+    - {url: "https://www.gizmochina.com/feed/", name: Gizmochina}
+
+  # Needs REDDIT_CLIENT_ID/SECRET (official API, free for personal use).
+  # Without them these are skipped and counted as source errors.
+  reddit_subreddits: []
