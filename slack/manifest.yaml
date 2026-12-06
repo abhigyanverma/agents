@@ -1,0 +1,44 @@
+# Paste at https://api.slack.com/apps → Create New App → From an app manifest.
+# Socket Mode: no Request URLs, no public endpoint.
+display_information:
+  name: Agents
+  description: Personal AI agents - news, deals, portfolio and reading
+  background_color: "#1d1c1a"
+features:
+  bot_user:
+    display_name: agents
+    always_online: true
+  slash_commands:
+    - command: /agents
+      description: List agents, health, pause/resume/run/history
+      usage_hint: "[status | pause <agent> | resume <agent> | run <agent> [mode] | history <agent>]"
+      should_escape: false
+    - command: /reading
+      description: Today's reading pick; mark done / save / dismiss
+      usage_hint: "[done | save | dismiss | backlog]"
+      should_escape: false
+    - command: /watchlist
+      description: Show watched products
+      should_escape: false
+    - command: /watch
+      description: Watch a product URL or search words
+      usage_hint: "<url or words> [under ₹N] | remove <#id>"
+      should_escape: false
+    - command: /topics
+      description: Show configured news topics
+      should_escape: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write        # post digests and alerts
+      - commands          # slash commands
+      - app_mentions:read # reply when @mentioned
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_mention
+  interactivity:
+    is_enabled: true      # Block Kit buttons (reading feedback)
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false
