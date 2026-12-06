@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, dt %}
+{% block title %}Schedule{% endblock %}
+{% block body %}
+<h1>Schedule</h1>
+<div class="muted small">{% if scheduler_on %}Jobs re-sync from agent manifests every 5 minutes.{% else %}Scheduler disabled (SCHEDULER_ENABLED=false).{% endif %}</div>
+<h2>Upcoming jobs</h2>
+<table>
+  <tr><th>Next run</th><th>Job</th><th>Agent</th><th>Trigger</th><th>Params</th></tr>
+  {% for j in jobs %}
+  <tr>
+    <td>{{ dt(j.next_run) }}</td>
+    <td>{{ j.name }}{% if j.paused %} {{ pill('paused') }}{% endif %}</td>
+    <td>{% if j.agent_id %}<a href="/agents/{{ j.agent_id }}">{{ j.agent_id }}</a>{% else %}<span class="muted">system</span>{% endif %}</td>
+    <td class="small"><code>{{ j.trigger }}</code></td>
+    <td class="small"><code>{{ j.params or '' }}</code></td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No jobs.</td></tr>{% endfor %}
+</table>
+{% endblock %}

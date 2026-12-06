@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, dt, dur %}
+{% block title %}{{ spec.id }}{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between">
+  <div>
+    <h1>{{ spec.name }} {{ pill(row.status) }}</h1>
+    <div class="muted">{{ spec.objective }}</div>
+    <div class="muted small">{{ row.reason }} · consecutive failures {{ row.consecutive_failures }}</div>
+  </div>
+  <div class="row">
+    <form class="inline" method="post" action="/api/agents/{{ spec.id }}/run"><button class="primary">Run now</button></form>
+    {% for sch in spec.schedules if sch.params.get('mode') %}
+    <form class="inline" method="post" action="/api/agents/{{ spec.id }}/run?mode={{ sch.params.mode }}"><button>Run {{ sch.params.mode }}</button></form>
+    {% endfor %}
+    {% if row.status == 'paused' %}
+    <form class="inline" method="post" action="/api/agents/{{ spec.id }}/resume"><button>Resume</button></form>
+    {% else %}
+    <form class="inline" method="post" action="/api/agents/{{ spec.id }}/pause"><button>Pause</button></form>
+    {% endif %}
+    {% if row.status == 'disabled' %}
+    <form class="inline" method="post" action="/api/agents/{{ spec.id }}/enable"><button>Enable</button></form>
+    {% else %}
+    <form class="inline" method="post" action="/api/agents/{{ spec.id }}/disable"><button>Disable</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="tiles" style="margin-top:16px">
+  <div class="card tile"><div class="label">Last success</div><div class="value" style="font-size:18px">{{ dt(row.last_success) }}</div></div>
+  <div class="card tile"><div class="label">Last failure</div><div class="value" style="font-size:18px">{{ dt(row.last_failure) }}</div></div>
+  <div class="card tile"><div class="label">Budget</div><div class="value" style="font-size:18px">{{ spec.budget.max_llm_calls }} calls · {{ '{:,}'.format(spec.budget.max_tokens) }} tok</div></div>
+  <div class="card tile"><div class="label">Timeout · retries</div><div class="value" style="font-size:18px">{{ spec.budget.timeout_s }}s · {{ spec.retry.max_attempts }}×</div></div>
+</div>
+
+<div class="grid2">
+<div>
+<h2>Schedule</h2>
+<table>
+  <tr><th>Cron</th><th>Params</th><th>Next run</th></tr>
+  {% for j in schedule %}<tr><td><code>{{ j.trigger }}</code></td><td><code>{{ j.params }}</code></td><td>{{ dt(j.next_run) }}</td></tr>
+  {% else %}{% for s in spec.schedules %}<tr><td><code>{{ s.cron }}</code></td><td><code>{{ s.params }}</code></td><td class="muted">scheduler off</td></tr>{% endfor %}{% endfor %}
+</table>
+<h2>Tools allowed</h2>
+<div class="row">{% for t in spec.tools %}<code class="pill">{{ t }}</code>{% endfor %}</div>
+</div>
+<div>
+<h2>Configuration <span class="muted small">(config/agents/{{ spec.id }}.yaml, re-read every run)</span></h2>
+<details><summary>Show resolved manifest</summary><pre>{{ config_yaml }}</pre></details>
+</div>
+</div>
+
+<h2>Execution history</h2>
+<table>
+  <tr><th>Queued</th><th>Trigger</th><th>Status</th><th class="num">Duration</th><th class="num">Attempts</th><th class="num">LLM calls</th><th class="num">Tokens</th><th class="num">Sent</th><th>Counters</th><th>Summary / error</th></tr>
+  {% for e in execs %}
+  <tr>
+    <td><a href="/executions/{{ e.id }}">{{ dt(e.queued_at) }}</a></td>
+    <td>{{ e.trigger }}</td>
+    <td>{{ pill(e.status) }}</td>
+    <td class="num">{{ dur(e.duration_ms) }}</td>
+    <td class="num">{{ e.attempts }}</td>
+    <td class="num">{{ e.llm_calls }}</td>
+    <td class="num">{{ '{:,}'.format(e.tokens_in + e.tokens_out) }}</td>
+    <td class="num">{{ e.notifications_sent }}</td>
+    <td class="small">{% for k, v in (e.counters or {}).items() %}{{ k }}={{ v }} {% endfor %}</td>
+    <td class="small">{{ (e.error if e.status == 'failed' else e.summary or '')[:140] }}</td>
+  </tr>
+  {% else %}<tr><td colspan="10" class="muted">No executions yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

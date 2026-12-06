@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, dt %}
+{% block title %}Notifications{% endblock %}
+{% block body %}
+<h1>Notifications</h1>
+<div class="muted small">{% if slack_live %}Delivering to Slack.{% else %}Slack not configured: messages are recorded as <em>dry run</em> and shown here only.{% endif %}</div>
+<h2>Last 100</h2>
+<table>
+  <tr><th>When</th><th>Agent</th><th>Kind</th><th>Channel</th><th>Status</th><th>Message</th></tr>
+  {% for n in notes %}
+  <tr>
+    <td>{{ dt(n.ts) }}</td>
+    <td>{{ n.agent_id }}</td>
+    <td>{{ n.kind }}</td>
+    <td>#{{ n.channel_key }}<div class="muted small">{{ n.channel_id or 'no id' }}</div></td>
+    <td>{{ pill(n.status) }}{% if n.error %}<div class="muted small">{{ n.error[:120] }}</div>{% endif %}</td>
+    <td class="small">{{ n.text[:160] }}
+      {% if n.execution_id %} · <a href="/executions/{{ n.execution_id }}">execution</a>{% endif %}
+      <details><summary>blocks</summary><pre>{{ n.blocks|tojson(indent=2) }}</pre></details>
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing sent yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

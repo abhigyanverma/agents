@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, dt, dur %}
+{% block title %}LLM usage{% endblock %}
+{% block body %}
+<h1>LLM usage &amp; providers</h1>
+<div class="muted small">Quotas count today's non-cached calls (UTC day). Routes fall back left to right.</div>
+
+<h2>Tokens per day · last 14 days</h2>
+<div class="card">
+  {% if chart.empty %}
+  <div class="muted">No LLM calls in the last 14 days.</div>
+  {% else %}
+  {% if chart.providers|length > 1 %}
+  <div class="legend">{% for pr in chart.providers %}<span><i style="background:var(--series-{{ chart.slots[pr] }})"></i>{{ pr }}</span>{% endfor %}</div>
+  {% endif %}
+  <svg viewBox="0 0 {{ chart.W }} {{ chart.H }}" width="100%" role="img" aria-label="Stacked bar chart of daily LLM tokens by provider">
+    {% for t in chart.ticks %}
+    <line x1="{{ chart.left }}" x2="{{ chart.W }}" y1="{{ t.y }}" y2="{{ t.y }}" stroke="var(--grid)" stroke-width="1"/>
+    <text x="{{ chart.left - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ '{:,.0f}'.format(t.v) if t.v < 1000 else '{:,.0f}k'.format(t.v / 1000) }}</text>
+    {% endfor %}
+    {% for b in chart.bars %}
+      {% for s in b.segs %}
+      <rect class="bar" x="{{ s.x }}" y="{{ s.y }}" width="{{ s.w }}" height="{{ s.h }}" rx="{{ 4 if loop.last else 0 }}" fill="var(--series-{{ s.slot }})">
+        <title>{{ b.day }} · {{ s.provider }}: {{ '{:,}'.format(s.value) }} tokens (day total {{ '{:,}'.format(b.total) }})</title>
+      </rect>
+      {% endfor %}
+      {% if loop.index0 % 2 == 0 %}<text x="{{ b.x }}" y="{{ chart.H - 6 }}" text-anchor="middle">{{ b.label }}</text>{% endif %}
+    {% endfor %}
+  </svg>
+  <details><summary>Table view</summary>
+    <table style="margin-top:8px"><tr><th>Day</th>{% for pr in chart.providers %}<th class="num">{{ pr }}</th>{% endfor %}<th class="num">Total</th></tr>
+    {% for d in chart.daily %}<tr><td>{{ d.day }}</td>{% for pr in chart.providers %}<td class="num">{{ '{:,}'.format(d.get(pr, 0)) }}</td>{% endfor %}<td class="num">{{ '{:,}'.format(chart.totals[loop.index0]) }}</td></tr>{% endfor %}
+    </table>
+  </details>
+  {% endif %}
+</div>
+
+<h2>Models</h2>
+<table>
+  <tr><th>Model</th><th>Provider</th><th>Availability</th><th class="num">Used today</th><th class="num">Daily quota</th><th>Routes</th><th>7-day outcomes</th><th>Data policy</th></tr>
+  {% for m in models %}
+  <tr>
+    <td><strong>{{ m.model_id }}</strong><div class="muted small"><code>{{ m.model }}</code></div></td>
+    <td>{{ m.provider }}</td>
+    <td>{{ pill('ok' if m.available else 'error') }}<div class="muted small">{{ m.reason }}{% if m.last_error %} · last: {{ m.last_error }}{% endif %}</div></td>
+    <td class="num">{{ m.used_today }}</td>
+    <td class="num">{{ m.rpd or '—' }}</td>
+    <td class="small">{{ m.routes|join(', ') }}</td>
+    <td class="small">{% for st, n in rates.get(m.model_id, {}).items() %}{{ st }}={{ n }} {% endfor %}</td>
+    <td class="small">{{ '⚠ may train on prompts' if m.trains_on_data else 'no training' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Recent calls</h2>
+<table>
+  <tr><th>When</th><th>Agent</th><th>Task</th><th>Model</th><th>Status</th><th class="num">Latency</th><th class="num">Tokens</th><th>Execution</th></tr>
+  {% for c in calls %}
+  <tr><td>{{ dt(c.ts) }}</td><td>{{ c.agent_id or '—' }}</td><td>{{ c.task }}</td><td>{{ c.model_id }}</td><td>{{ pill(c.status) }}</td>
+  <td class="num">{{ dur(c.latency_ms) }}</td><td class="num">{{ c.tokens_in + c.tokens_out }}</td>
+  <td>{% if c.execution_id %}<a href="/executions/{{ c.execution_id }}"><code>{{ c.execution_id[:8] }}</code></a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No calls yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

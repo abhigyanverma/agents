@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, dt, dur %}
+{% block title %}Execution {{ ex.id[:8] }}{% endblock %}
+{% block body %}
+<div class="muted small"><a href="/agents/{{ ex.agent_id }}">← {{ ex.agent_id }}</a></div>
+<h1>Execution <code>{{ ex.id[:8] }}</code> {{ pill(ex.status) }}</h1>
+<div class="muted small">{{ ex.id }} · trigger {{ ex.trigger }} · params <code>{{ ex.params }}</code></div>
+
+<div class="tiles" style="margin-top:16px">
+  <div class="card tile"><div class="label">Started</div><div class="value" style="font-size:18px">{{ dt(ex.started_at) }}</div></div>
+  <div class="card tile"><div class="label">Duration</div><div class="value" style="font-size:18px">{{ dur(ex.duration_ms) }}</div></div>
+  <div class="card tile"><div class="label">Attempts</div><div class="value" style="font-size:18px">{{ ex.attempts }}</div></div>
+  <div class="card tile"><div class="label">LLM</div><div class="value" style="font-size:18px">{{ ex.llm_calls }} calls · {{ '{:,}'.format(ex.tokens_in + ex.tokens_out) }} tok</div></div>
+  <div class="card tile"><div class="label">Est. cost</div><div class="value" style="font-size:18px">${{ '%.4f' % ex.cost_usd }}</div></div>
+  <div class="card tile"><div class="label">Messages sent</div><div class="value" style="font-size:18px">{{ ex.notifications_sent }}</div></div>
+</div>
+
+{% if ex.summary %}<h2>Summary</h2><div class="card">{{ ex.summary }}</div>{% endif %}
+{% if ex.counters %}<h2>Counters</h2><div class="row">{% for k, v in ex.counters.items() %}<span class="pill">{{ k }}: <strong>{{ v }}</strong></span>{% endfor %}</div>{% endif %}
+
+{% if ex.error %}
+<h2>Error</h2>
+<div class="card" style="border-color:var(--critical)"><strong>✕ {{ ex.error_type }}</strong>: {{ ex.error }}</div>
+{% if ex.traceback %}<details style="margin-top:8px"><summary>Traceback</summary><pre>{{ ex.traceback }}</pre></details>{% endif %}
+{% endif %}
+
+<h2>Trace</h2>
+<table>
+  <tr><th>Time</th><th>Kind</th><th>Step</th><th>Status</th><th class="num">Duration</th><th>Detail</th></tr>
+  {% for ev in events %}
+  <tr>
+    <td class="small">{{ ev.ts.astimezone().strftime('%H:%M:%S') }}</td>
+    <td><code>{{ ev.kind }}</code></td>
+    <td>{{ ev.name }}</td>
+    <td>{{ pill(ev.status) }}</td>
+    <td class="num">{{ dur(ev.duration_ms) }}</td>
+    <td class="small">{% if ev.detail %}<details><summary>{{ (ev.detail.get('url') or ev.detail.get('error') or ev.detail.get('status') or 'detail')|string|truncate(80) }}</summary><pre>{{ ev.detail|tojson(indent=2) }}</pre></details>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="muted">No events recorded.</td></tr>{% endfor %}
+</table>
+
+<h2>LLM calls</h2>
+<table>
+  <tr><th>Time</th><th>Task</th><th>Model</th><th>Status</th><th class="num">Latency</th><th class="num">In</th><th class="num">Out</th><th>Error</th></tr>
+  {% for c in llm_calls %}
+  <tr><td class="small">{{ c.ts.astimezone().strftime('%H:%M:%S') }}</td><td>{{ c.task }}</td><td>{{ c.model_id }}<div class="muted small">{{ c.provider }} · {{ c.model }}</div></td>
+  <td>{{ pill(c.status) }}</td><td class="num">{{ dur(c.latency_ms) }}</td><td class="num">{{ c.tokens_in }}</td><td class="num">{{ c.tokens_out }}</td><td class="small">{{ (c.error or '')[:160] }}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No LLM calls.</td></tr>{% endfor %}
+</table>
+
+<h2>Sent to Slack</h2>
+{% for n in notes %}
+<div class="card" style="margin-bottom:10px">
+  <div class="row">{{ pill(n.status) }} <strong>#{{ n.channel_key }}</strong> <span class="muted small">{{ n.kind }} · {{ dt(n.ts) }}{% if n.error %} · {{ n.error }}{% endif %}</span></div>
+  <div style="margin-top:6px">{{ n.text }}</div>
+  <details><summary>Block Kit payload ({{ n.blocks|length }} blocks)</summary><pre>{{ n.blocks|tojson(indent=2) }}</pre></details>
+</div>
+{% else %}<div class="muted">Nothing sent.</div>{% endfor %}
+
+{% if ex.output %}<h2>Output</h2><details><summary>Output and source URLs</summary><pre>{{ ex.output|tojson(indent=2) }}</pre></details>{% endif %}
+{% endblock %}

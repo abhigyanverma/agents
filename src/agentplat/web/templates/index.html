@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, dt, dur %}
+{% block title %}Overview{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between">
+  <div>
+    <h1>Platform {{ pill('healthy' if status.status == 'ok' else ('failing' if status.status == 'down' else 'degraded')) }}</h1>
+    <div class="muted small">
+      Database {{ 'ok' if status.database else 'DOWN' }} ·
+      scheduler {{ 'running' if status.scheduler else 'off' }} ·
+      Slack {{ 'socket connected' if status.slack.socket_connected else ('bot token only' if status.slack.bot_token else 'not configured (dry-run)') }} ·
+      LLM {{ 'available' if status.llm_available else 'unavailable' }} ·
+      queue {{ status.queue_depth }} · running {{ status.running }}
+    </div>
+  </div>
+</div>
+
+{% if status.registry_errors %}
+<div class="card" style="margin-top:16px;border-color:var(--critical)">
+  <strong>✕ Invalid agent manifests</strong>
+  <ul>{% for f, e in status.registry_errors.items() %}<li><code>{{ f }}</code>: {{ e[:300] }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="tiles" style="margin-top:16px">
+  <div class="card tile"><div class="label">Runs · 24h</div><div class="value">{{ stats.runs }}</div></div>
+  <div class="card tile"><div class="label">Failures · 24h</div><div class="value">{{ stats.fails }}</div></div>
+  <div class="card tile"><div class="label">LLM tokens · 24h</div><div class="value">{{ '{:,}'.format(stats.tokens) }}</div></div>
+  <div class="card tile"><div class="label">Messages · 24h</div><div class="value">{{ stats.notes }}</div></div>
+</div>
+
+<h2>Agents</h2>
+<table>
+  <tr><th>Agent</th><th>Health</th><th>Last success</th><th>Last failure</th><th>Next run</th><th></th></tr>
+  {% for a in agents %}
+  <tr>
+    <td><a href="/agents/{{ a.agent_id }}"><strong>{{ a.agent_id }}</strong></a><div class="muted small">{{ a.name }}</div></td>
+    <td>{{ pill(a.status) }}<div class="muted small">{{ a.reason }}</div></td>
+    <td>{{ dt(a.last_success) }}</td>
+    <td>{{ dt(a.last_failure) }}</td>
+    <td>{{ dt(a.next_run) }}</td>
+    <td class="row">
+      <form class="inline" method="post" action="/api/agents/{{ a.agent_id }}/run"><button class="primary">Run now</button></form>
+      {% if a.status == 'paused' %}
+      <form class="inline" method="post" action="/api/agents/{{ a.agent_id }}/resume"><button>Resume</button></form>
+      {% else %}
+      <form class="inline" method="post" action="/api/agents/{{ a.agent_id }}/pause"><button>Pause</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">No agents registered. Add a manifest under config/agents/.</td></tr>
+  {% endfor %}
+</table>
+
+<div class="grid2">
+<div>
+<h2>Recent executions</h2>
+<table>
+  <tr><th>When</th><th>Agent</th><th>Status</th><th class="num">Duration</th><th>Summary</th></tr>
+  {% for e in recent %}
+  <tr>
+    <td><a href="/executions/{{ e.id }}">{{ dt(e.queued_at) }}</a></td>
+    <td>{{ e.agent_id }}<div class="muted small">{{ e.trigger }}</div></td>
+    <td>{{ pill(e.status) }}</td>
+    <td class="num">{{ dur(e.duration_ms) }}</td>
+    <td class="small">{{ (e.error if e.status == 'failed' else e.summary or '')[:110] }}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No executions yet.</td></tr>{% endfor %}
+</table>
+</div>
+<div>
+<h2>Upcoming</h2>
+<table>
+  <tr><th>Next</th><th>Job</th></tr>
+  {% for j in upcoming %}
+  <tr><td>{{ dt(j.next_run) }}</td><td>{{ j.name }}{% if j.paused %} {{ pill('paused') }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="2" class="muted">Scheduler off.</td></tr>{% endfor %}
+</table>
+</div>
+</div>
+{% endblock %}

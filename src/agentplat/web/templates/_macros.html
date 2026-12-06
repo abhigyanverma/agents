@@ -1,0 +1,12 @@
+{% macro pill(status) -%}
+{%- set icons = {'healthy':'✓','success':'✓','sent':'✓','ok':'✓','failing':'✕','failed':'✕','error':'✕','invalid':'✕','degraded':'!','stale':'!','dry_run':'○','paused':'⏸','disabled':'⛔','running':'…','queued':'…','skipped':'↷','rate_limited':'!','cached':'↺','suppressed':'−','new':'•','duplicate':'='} -%}
+<span class="pill s-{{ status }}"><span class="dot"></span>{{ icons.get(status, '') }} {{ status.replace('_', ' ') }}</span>
+{%- endmacro %}
+
+{% macro dt(v) -%}
+{%- if v %}<span class="ts" title="{{ v.isoformat() }}">{{ v.astimezone().strftime('%d %b %H:%M') }}</span>{% else %}<span class="muted">—</span>{% endif -%}
+{%- endmacro %}
+
+{% macro dur(ms) -%}
+{%- if ms is none %}—{% elif ms < 1000 %}{{ ms }} ms{% elif ms < 120000 %}{{ '%.1f' % (ms / 1000) }} s{% else %}{{ '%.1f' % (ms / 60000) }} min{% endif -%}
+{%- endmacro %}

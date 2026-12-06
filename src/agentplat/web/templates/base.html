@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Agents{% endblock %} · agentplat</title>
+<style>
+.ts{white-space:nowrap}
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e3e3df;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #ececec;
+  --accent: #257de0;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --neutral: #9c9c9c;
+  --code-bg: #f2f2ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #121212; --surface-1: #191919; --border: #2c2c2c;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a;
+    --accent: #338ced;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --code-bg: #222;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--surface-0); color: var(--text-primary); }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+header.top { display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: var(--surface-1); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2; }
+header.top .brand { font-weight: 700; }
+header.top nav a { color: var(--text-secondary); margin-right: 16px; }
+header.top nav a.on { color: var(--text-primary); font-weight: 600; }
+main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 28px 0 10px; }
+.muted { color: var(--text-secondary); } .small { font-size: 12px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile .label { color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.tile .value { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 4px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 600; background: var(--surface-1); }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); white-space: nowrap; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral); }
+.s-healthy .dot, .s-success .dot, .s-sent .dot, .s-ok .dot { background: var(--good); }
+.s-degraded .dot, .s-stale .dot, .s-dry_run .dot, .s-cached .dot, .s-suppressed .dot { background: var(--warning); }
+.s-failing .dot, .s-failed .dot, .s-error .dot, .s-invalid .dot { background: var(--critical); }
+.s-rate_limited .dot { background: var(--serious); }
+.s-running .dot, .s-queued .dot { background: var(--accent); }
+pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+pre { background: var(--code-bg); padding: 12px; border-radius: 8px; overflow: auto; max-height: 420px; white-space: pre-wrap; word-break: break-word; }
+button, .btn { font: inherit; padding: 5px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+form.inline { display: inline; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+details summary { cursor: pointer; color: var(--text-secondary); }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+svg .bar:hover { opacity: .8; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">🤖 agentplat</span>
+  <nav>
+    <a href="/" class="{{ 'on' if nav == 'index.html' }}">Overview</a>
+    <a href="/llm" class="{{ 'on' if nav == 'llm.html' }}">LLM usage</a>
+    <a href="/notifications" class="{{ 'on' if nav == 'notifications.html' }}">Notifications</a>
+    <a href="/schedule" class="{{ 'on' if nav == 'schedule.html' }}">Schedule</a>
+    <a href="/data" class="{{ 'on' if nav == 'data.html' }}">Data</a>
+    <a href="/api/docs">API</a>
+  </nav>
+  <span class="muted small" style="margin-left:auto">v{{ version }}</span>
+</header>
+<main>{% block body %}{% endblock %}</main>
+</body>
+</html>
