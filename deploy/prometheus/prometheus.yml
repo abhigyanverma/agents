@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 30s
+scrape_configs:
+  - job_name: agentplat
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["agentplat:8080"]
+    # If DASHBOARD_PASSWORD is set, add basic_auth here (password_file recommended).

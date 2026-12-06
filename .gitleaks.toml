@@ -1,0 +1,8 @@
+title = "agentplat gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures use obviously fake tokens"
+paths = ['''tests/.*''']

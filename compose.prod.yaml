@@ -1,0 +1,48 @@
+# Raspberry Pi (arm64). Self-contained: one container, no inbound ports beyond
+# a localhost-bound dashboard, Slack over an outbound socket.
+#   sudo docker network create web   # already exists (personal-site stack)
+#   sudo docker compose -f compose.prod.yaml up -d --build
+name: agentplat
+
+services:
+  agentplat:
+    build:
+      context: .
+      args:
+        VERSION: ${AGENTPLAT_VERSION:-0.1.0}
+    image: agentplat:${AGENTPLAT_VERSION:-0.1.0}
+    container_name: agentplat
+    # Run as the host user that owns ./data (id -u / id -g); the image default is uid 10001.
+    user: "${AGENTPLAT_UID:-1000}:${AGENTPLAT_GID:-1000}"
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////app/data/agentplat.db
+      LOG_FORMAT: json
+      # The Money app container on the shared `web` network.
+      MONEY_API_URL: ${MONEY_API_URL:-http://investment-tracker:3001}
+    ports:
+      # Localhost only. Reach it from the laptop via Tailscale Serve on a spare
+      # port (see docs/deployment-raspberry-pi.md), never via the public tunnel.
+      - "127.0.0.1:${AGENTPLAT_PORT:-8095}:8080"
+    volumes:
+      # Relative paths on purpose: `~` under sudo expands to /root.
+      - ./data:/app/data
+      - ./config:/app/config:ro
+      - ./plugins:/app/plugins:ro
+    networks: [default, web]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Ignored until the Pi's memory cgroup is enabled (cgroup_enable=memory).
+    mem_limit: 512m
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}   # bounded SD-card writes
+    stop_grace_period: 30s
+
+networks:
+  web:
+    external: true

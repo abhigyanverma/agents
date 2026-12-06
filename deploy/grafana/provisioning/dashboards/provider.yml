@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: agentplat
+    folder: agentplat
+    type: file
+    options: {path: /etc/grafana/provisioning/dashboards}

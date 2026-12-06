@@ -1,0 +1,56 @@
+# Local development / laptop. `docker compose up -d --build`
+# Dashboard: http://127.0.0.1:8090   Optional metrics stack: --profile observability
+name: agentplat
+
+services:
+  agentplat:
+    build: .
+    image: agentplat:local
+    container_name: agentplat-dev
+    # Run as the host user that owns ./data (id -u / id -g); the image default is uid 10001.
+    user: "${AGENTPLAT_UID:-1000}:${AGENTPLAT_GID:-1000}"
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////app/data/agentplat.db
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      # Laptop: reach a locally running Money app (npm run dev) on the host.
+      MONEY_API_URL: ${MONEY_API_URL:-}
+    ports:
+      - "127.0.0.1:${AGENTPLAT_PORT:-8090}:8080"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+      - ./plugins:/app/plugins:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    container_name: agentplat-prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.1.0
+    container_name: agentplat-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3300:3000"   # 3000 is commonly taken on the laptop
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
