@@ -13,3 +13,8 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: {interval: monthly}
+    ignore:
+      # Python minor upgrades (3.12 -> 3.13+) are deliberate: lock files and
+      # wheels for arm64 must be regenerated together. Patch/digest updates only.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
