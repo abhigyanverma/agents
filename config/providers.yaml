@@ -1,0 +1,85 @@
+# LLM provider registry. The only place model names and endpoints live.
+#
+# Every provider here speaks the OpenAI-compatible /chat/completions API.
+# Model IDs drift: verify with `agentplat providers --ping` after adding keys,
+# and edit here - no code changes needed. Quotas are the published free-tier
+# limits at time of writing; set them to what your console shows.
+#
+# trains_on_data: true marks providers whose FREE tier may use prompts to
+# improve models (Gemini's unpaid API does). Agents that set
+# llm.allow_training_providers: false skip them. private_ok stays false for
+# every third party: the finance agent never calls an LLM at all.
+
+providers:
+  groq:
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    trains_on_data: false
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key_env: GEMINI_API_KEY
+    trains_on_data: true
+  openrouter:
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    trains_on_data: true      # depends on the serving provider; disable training in OpenRouter privacy settings
+    extra_headers:
+      X-Title: agentplat
+  cloudflare:
+    base_url: https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID:-unset}/ai/v1
+    api_key_env: CLOUDFLARE_API_TOKEN
+    trains_on_data: false
+
+models:
+  groq-llama-8b:
+    provider: groq
+    model: llama-3.1-8b-instant
+    rpm: 30
+    rpd: 14400
+    max_output_tokens: 4096
+  groq-gpt-oss-120b:
+    provider: groq
+    model: openai/gpt-oss-120b
+    rpm: 30
+    rpd: 1000
+    max_output_tokens: 8192
+  groq-llama-70b:
+    provider: groq
+    model: llama-3.3-70b-versatile
+    rpm: 30
+    rpd: 1000
+    max_output_tokens: 8192
+  gemini-flash-lite:
+    provider: gemini
+    model: gemini-3.5-flash-lite
+    rpm: 10
+    rpd: 20                   # per model, per project on the free tier
+    max_output_tokens: 8192
+  gemini-flash:
+    provider: gemini
+    model: gemini-3.5-flash
+    rpm: 5
+    rpd: 20
+    max_output_tokens: 8192
+  openrouter-free:
+    provider: openrouter
+    model: meta-llama/llama-3.3-70b-instruct:free
+    rpm: 20
+    rpd: 50
+    max_output_tokens: 4096
+  cloudflare-llama-70b:
+    provider: cloudflare
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    rpm: 30
+    rpd: 200
+    json_mode: false
+    max_output_tokens: 4096
+
+# Ordered fallback chains. Agents choose a route per task.
+routes:
+  cheap:  [groq-llama-8b, gemini-flash-lite, cloudflare-llama-70b, openrouter-free]
+  strong: [groq-gpt-oss-120b, groq-llama-70b, gemini-flash, openrouter-free, cloudflare-llama-70b]
+  # For agents that opt out of training providers.
+  strong_no_training: [groq-gpt-oss-120b, groq-llama-70b, cloudflare-llama-70b]
+
+cache_ttl_hours: 72

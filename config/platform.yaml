@@ -1,0 +1,40 @@
+# Platform-wide behaviour. Secrets never go here: ${VAR} placeholders are filled
+# from the environment (.env), which is how channel IDs stay out of git.
+timezone: Asia/Kolkata
+workers: 2                     # concurrent agent executions
+
+slack:
+  # Channel *keys* used by agent manifests -> Slack channel IDs (C0123...).
+  # An empty ID means messages for that key are recorded as dry-run only.
+  channels:
+    briefing: ${SLACK_CHANNEL_BRIEFING:-}
+    ai_news:  ${SLACK_CHANNEL_AI_NEWS:-}
+    deals:    ${SLACK_CHANNEL_DEALS:-}
+    finance:  ${SLACK_CHANNEL_FINANCE:-}
+    reading:  ${SLACK_CHANNEL_READING:-}
+    ops:      ${SLACK_CHANNEL_OPS:-}
+  # Comma-separated Slack member IDs allowed to run commands (U0123...).
+  allowed_user_ids: ${SLACK_ALLOWED_USER_IDS:-}
+  max_alerts_per_agent_per_day: 5
+
+alerts:
+  consecutive_failures: 2      # ops alert after this many failures in a row
+
+retention:
+  executions_days: 90
+  events_days: 30
+  llm_calls_days: 90
+  notifications_days: 90
+  news_days: 120
+  deals_days: 60
+  price_points_days: 730
+  llm_cache_hours: 72
+
+backup:
+  cron: "30 3 * * *"           # daily SQLite backup into data/backups
+  keep: 14
+
+http:
+  timeout_s: 20
+  max_bytes: 3000000
+  min_host_interval_s: 1.0     # politeness gap between requests to one host
