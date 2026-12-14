@@ -1,0 +1,75 @@
+# Raspberry Pi (arm64), deployed through the Pi's policy-checked wrapper:
+#
+#   scripts/sync-to-pi.sh                 # laptop: copy this file + config to /opt/projects/agents
+#   sudo pi-deploy check agents           # Pi: validate only
+#   sudo pi-deploy up    agents           # Pi: (re)create and wait until healthy
+#
+# pi-deploy rules this file follows (homelab access/validate.py):
+#   - prebuilt image only (CI publishes ghcr.io/abhigyanverma/agents), no local image builds
+#   - state in a named volume; bind mounts are read-only config
+#   - values come from .env by ${VAR} interpolation (the per-service env-file key is refused)
+#   - ports bind loopback only; service/container are named `agents`
+# docs/deployment-raspberry-pi.md has the full runbook.
+name: proj-agents
+
+services:
+  agents:
+    # Pin an immutable tag in .env, e.g. ghcr.io/abhigyanverma/agents:sha-1a2b3c4
+    image: ${AGENTS_IMAGE:?set AGENTS_IMAGE in .env}
+    container_name: agents
+    restart: unless-stopped
+    environment:
+      ENV: prod
+      DATABASE_URL: sqlite:////app/data/agentplat.db
+      LOG_FORMAT: json
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TZ: ${TZ:-Asia/Kolkata}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
+      # LLM providers (blank = provider skipped)
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      # Slack, Socket Mode (blank = dry-run: digests are logged, not posted)
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN:-}
+      SLACK_ALLOWED_USER_IDS: ${SLACK_ALLOWED_USER_IDS:-}
+      SLACK_CHANNEL_BRIEFING: ${SLACK_CHANNEL_BRIEFING:-}
+      SLACK_CHANNEL_AI_NEWS: ${SLACK_CHANNEL_AI_NEWS:-}
+      SLACK_CHANNEL_DEALS: ${SLACK_CHANNEL_DEALS:-}
+      SLACK_CHANNEL_FINANCE: ${SLACK_CHANNEL_FINANCE:-}
+      SLACK_CHANNEL_READING: ${SLACK_CHANNEL_READING:-}
+      SLACK_CHANNEL_OPS: ${SLACK_CHANNEL_OPS:-}
+      # Money app on the shared `web` network (blank token = finance agent degraded)
+      MONEY_API_URL: ${MONEY_API_URL:-http://investment-tracker:3001}
+      MONEY_API_TOKEN: ${MONEY_API_TOKEN:-}
+      REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
+      REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
+    ports:
+      # Loopback only. From the laptop: Tailscale Serve on a spare port, never the tunnel.
+      - "127.0.0.1:${AGENTS_PORT:-8095}:8080"
+    volumes:
+      # A new named volume inherits /app/data's owner (uid 10001) from the image.
+      - data:/app/data
+      - ./config:/app/config:ro
+      - ./plugins:/app/plugins:ro
+    networks: [default, web]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    cpus: 1.5
+    pids_limit: 256
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+volumes:
+  data:
+
+networks:
+  web:
+    external: true

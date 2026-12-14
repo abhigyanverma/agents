@@ -1,45 +1,57 @@
 # Raspberry Pi deployment
 
-> **Status: not deployed.** This is the runbook for when you're ready. Run every step on
-> the Pi yourself. Nothing here changes existing services: the container joins the existing
-> `web` network, binds only `127.0.0.1:8095`, and adds no tunnel route.
+> Deployed through the Pi's policy-checked wrapper `pi-deploy` (homelab repo,
+> `access/`), as compose project `proj-agents`, container `agents`. It joins the
+> existing `web` network, binds only `127.0.0.1:8095`, and adds no tunnel route.
+> `compose.prod.yaml` (local image build) is kept for a Pi without pi-deploy.
 
-## Before you start: Pi health
+## How it fits pi-deploy
 
-These come from the last on-Pi audit (2026-08):
+| pi-deploy rule | What `deploy/pi/compose.yaml` does |
+|---|---|
+| No image builds on the Pi | CI publishes `ghcr.io/abhigyanverma/agents` (amd64 + arm64) on every push to `main`; the Pi pins `sha-<7>` in `.env` |
+| State only in named volumes | SQLite and daily backups live in volume `proj-agents_data`; `config/` and `plugins/` are read-only bind mounts |
+| No per-service env file | Every setting is passed as `${VAR:-}` from `/opt/projects/agents/.env` |
+| Loopback ports, `agents*` names on `web` | `127.0.0.1:8095`, service and container `agents` |
 
-- **Power:** `vcgencmd get_throttled` showed under-voltage and throttling. Fix the PSU or cable first; it's the top cause of SD-card corruption, and this app writes to SQLite daily.
-- **Disk:** the 64 GB SD card was 76 % full. `sudo docker builder prune` frees about 24 GB of build cache. The image needs about 300 MB, and the database grows slowly (MBs per month).
-- **Memory:** check with `free -h`. The container idles at about 72 MB and peaks at about 140 MB. `mem_limit: 512m` is ignored unless `cgroup_enable=memory` is in `/boot/firmware/cmdline.txt`.
-- **OpenClaw:** stopping it (`cd ~/openclaw && sudo docker compose down`) frees its RAM and its Gemini quota.
-
-## First deploy
+## One-time setup (owner, on the Pi)
 
 ```bash
-# 1. Code. The repo is private: use a fine-grained read-only token, or gh auth on the Pi.
-cd ~/services && git clone https://github.com/abhigyanverma/agents.git && cd agents
+# 1. GHCR pull access: the package is private. Classic PAT with only read:packages
+#    (github.com/settings/tokens → Generate new token (classic)). Root pulls the image.
+sudo docker login ghcr.io -u abhigyanverma        # paste the PAT as the password
 
-# 2. Secrets
-cp .env.example .env && chmod 600 .env && nano .env
-#    MONEY_API_URL=http://investment-tracker:3001
-#    AGENTPLAT_UID=$(id -u)  AGENTPLAT_GID=$(id -g)
-mkdir -p data
-
-# 3. Money app: deploy the /api/agent endpoint (commit it there first, see onboarding.md)
-cd ~/investment-tracker && git pull
-#    add AGENT_API_TOKEN=<same as MONEY_API_TOKEN> and AGENT_USER_EMAIL=<your login> to its .env
-sudo docker compose up -d --build        # `up`, not `restart`: env changes need recreate
-cd ~/services/agents
-
-# 4. Build and start (arm64 build on the Pi takes a few minutes)
-sudo docker compose -f compose.prod.yaml up -d --build
-sudo docker builder prune -f              # don't let build cache refill the SD card
-
-# 5. Verify
-curl -s 127.0.0.1:8095/readyz | python3 -m json.tool
-sudo docker compose -f compose.prod.yaml exec agentplat agentplat providers --ping
-sudo docker compose -f compose.prod.yaml exec agentplat agentplat run finance --mode daily
+# 2. Secrets: the folder exists after the first sync (below)
+sudo cp /opt/projects/agents/.env.example /opt/projects/agents/.env
+sudo chmod 600 /opt/projects/agents/.env
+sudo nano /opt/projects/agents/.env               # AGENTS_IMAGE, keys, Slack tokens
 ```
+
+Blank keys are fine to start: with no LLM key the agents run degraded (no LLM
+summaries); with no Slack tokens digests are logged, not posted.
+
+## Deploy and upgrade
+
+```bash
+# laptop
+scripts/sync-to-pi.sh                              # compose + config + plugins → /opt/projects/agents
+# Pi: set AGENTS_IMAGE=ghcr.io/abhigyanverma/agents:sha-<new> in .env, then
+sudo pi-deploy check agents && sudo pi-deploy up agents   # migrations run at start
+
+# verify
+curl -s 127.0.0.1:8095/readyz | python3 -m json.tool
+sudo pi-ctl logs agents
+```
+
+Rollback = put the previous `sha-…` back in `.env` and `sudo pi-deploy up agents`.
+If the bad version ran a migration you need to undo, restore a backup from the
+`data` volume (`/app/data/backups/`, 14 daily kept).
+
+## Pi health notes
+
+- **Power:** under-voltage was still logged in 2026-12. Fix the PSU or cable; it's the top cause of SD-card corruption, and this app writes to SQLite daily.
+- **Memory:** idles at about 72 MB, peaks at about 140 MB; `mem_limit: 512m` is enforced now that the memory cgroup is on.
+- **Backups:** `data/backups/` is on the same SD card. Copy it off-box too.
 
 ## Reaching the dashboard from the laptop
 
@@ -52,30 +64,6 @@ sudo tailscale serve --bg --https=8443 http://127.0.0.1:8095
 ```
 
 Set `DASHBOARD_PASSWORD` anyway. **Do not** add it to the Cloudflare tunnel.
-
-## Upgrade
-
-```bash
-cd ~/services/agents
-scripts/backup.sh compose.prod.yaml
-git fetch && git log --oneline HEAD..origin/main    # read what's coming
-git pull
-sudo docker compose -f compose.prod.yaml up -d --build   # migrations run at start
-curl -s 127.0.0.1:8095/readyz
-```
-
-## Rollback
-
-```bash
-git log --oneline -5
-git checkout <previous-good-sha>
-sudo docker compose -f compose.prod.yaml up -d --build
-# If the bad version ran a migration you need to undo, restore the pre-upgrade backup:
-scripts/restore.sh data/backups/agentplat-<ts>.db compose.prod.yaml
-```
-
-Images are tagged `agentplat:${AGENTPLAT_VERSION}`. If you set the version per release in
-`.env`, the previous image stays available for an instant rollback without rebuilding.
 
 ## Backups off the Pi
 
